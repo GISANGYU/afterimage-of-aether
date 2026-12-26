@@ -10,7 +10,7 @@ EPS = {
     2: ('02_이따가/index.html', '이따가', 'C24', '60%'),
     3: ('03_약속/index.html', '약속', 'C33', '35%'),
     4: ('04_하얀사람/index_v2.html', '하얀 사람', 'C19', '25%'),
-    5: ('05_열한칸/index.html', '열한 칸', 'C21', '50%'),
+    5: ('05_열한칸/index_v2.html', '열한 칸', 'C18', '35%'),
 }
 REDRAW = {5}   # 다시 그리는 중인 화
 FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&family=Noto+Serif+KR:wght@500;600;700&display=swap">'
@@ -29,9 +29,9 @@ def episode(n):
     names = {}
     def swap(m):
         kind, rel = m[1], m[2]; names.setdefault(rel, f'{len(names)+1:02d}.webp')
-        attr = kind if len(names) <= 3 or kind == 'data-dark' else {'href': 'data-href', 'src': 'loading="lazy" src'}[kind]   # 첫 세 장만 바로 받고 나머지는 가까워지면 받는다
+        attr = kind if len(names) <= 3 or kind.startswith('data-') else {'href': 'data-href', 'src': 'loading="lazy" src'}[kind]   # 첫 세 장만 바로 받고 나머지는 가까워지면 받는다
         return f'{attr}="images/{names[rel]}"'
-    s = re.sub(r'(?<![\w-])(href|src|data-dark)="(images[^"]*\.(?:png|webp|jpg))"', swap, s)
+    s = re.sub(r'(?<![\w-])(href|src|data-dark|data-full|data-line|data-area)="(images[^"]*\.(?:png|webp|jpg))"', swap, s)
     assert '.png' not in s, f'{n}화에 바꾸지 못한 그림이 있다'
     with ThreadPoolExecutor(8) as ex: list(ex.map(webp, [(src.parent / a, out / 'images' / b) for a, b in names.items()]))
     for js in re.findall(r'<script src="([^"]+)"', s):   # 움직이는 칸의 스크립트
@@ -51,7 +51,7 @@ def home():
     for n, (page, title, cover, pos) in EPS.items():
         im = Image.open(next((SRC / page).parent.glob(f'images{"_v2" if "v2" in page else ""}/{cover}.png'))).convert('RGB')
         im = im.resize((720, round(im.height * 720 / im.width)), Image.LANCZOS); im.save(ROOT / f'covers/{n:02d}.webp', 'WEBP', quality=84)
-        note = '<small>다시 그리는 중</small>' if n in REDRAW else ''
+        note = '<small>끝부분 고치는 중</small>' if n in REDRAW else ''
         rows += f'<li><a href="ep{n:02d}/"><img src="covers/{n:02d}.webp" alt="" style="object-position:50% {pos}"{" loading=lazy" if n > 2 else ""}><span><b>{n}화</b><strong>{title}</strong>{note}</span></a></li>\n'
     (ROOT / 'index.html').write_text(f'''<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#120e1b">
