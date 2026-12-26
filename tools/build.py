@@ -28,12 +28,14 @@ def episode(n):
     s = re.sub(r'<!--.*?-->', '', src.read_text(encoding='utf-8'), flags=re.S)
     names = {}
     def swap(m):
-        rel = m[1]; names.setdefault(rel, f'{len(names)+1:02d}.webp')
-        attr = 'href' if len(names) <= 3 else 'data-href'   # 첫 세 장만 바로 받고 나머지는 가까워지면 받는다
+        kind, rel = m[1], m[2]; names.setdefault(rel, f'{len(names)+1:02d}.webp')
+        attr = kind if len(names) <= 3 or kind == 'data-dark' else {'href': 'data-href', 'src': 'loading="lazy" src'}[kind]   # 첫 세 장만 바로 받고 나머지는 가까워지면 받는다
         return f'{attr}="images/{names[rel]}"'
-    s = re.sub(r'(?<![\w-])href="(images[^"]*\.png)"', swap, s)
+    s = re.sub(r'(?<![\w-])(href|src|data-dark)="(images[^"]*\.(?:png|webp|jpg))"', swap, s)
     assert '.png' not in s, f'{n}화에 바꾸지 못한 그림이 있다'
     with ThreadPoolExecutor(8) as ex: list(ex.map(webp, [(src.parent / a, out / 'images' / b) for a, b in names.items()]))
+    for js in re.findall(r'<script src="([^"]+)"', s):   # 움직이는 칸의 스크립트
+        shutil.copy2(src.parent / js, out / pathlib.Path(js).name); s = s.replace(f'src="{js}"', f'src="{pathlib.Path(js).name}"')
     s = re.sub(r'<title>.*?</title>', f'<title>{n}화 {title} · 에테르의 잔상</title>', s, count=1)
     s = s.replace('</head>', FONTS + '<link rel="stylesheet" href="../reader.css"></head>', 1)
     prev = f'<a href="../ep{n-1:02d}/">이전 화</a>' if n > 1 else '<span></span>'
