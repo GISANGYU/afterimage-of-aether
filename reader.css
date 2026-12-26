@@ -10,3 +10,4 @@ html{overflow-x:clip;-webkit-text-size-adjust:100%}
 .next a:last-child{font-weight:700}
 a:focus-visible{outline:2px solid #e0a63a;outline-offset:4px}
 @media(prefers-reduced-motion:reduce){.bar{transition:none}}
+section img{height:auto}

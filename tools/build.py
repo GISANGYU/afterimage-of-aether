@@ -12,7 +12,7 @@ EPS = {
     4: ('04_하얀사람/index_v2.html', '하얀 사람', 'C19', '25%'),
     5: ('05_열한칸/index_v2.html', '열한 칸', 'C18', '35%'),
 }
-REDRAW = {5}   # 다시 그리는 중인 화
+REDRAW = set()   # 다시 그리는 중인 화
 FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&family=Noto+Serif+KR:wght@500;600;700&display=swap">'
 
 def webp(job):
@@ -30,7 +30,8 @@ def episode(n):
     def swap(m):
         kind, rel = m[1], m[2]; names.setdefault(rel, f'{len(names)+1:02d}.webp')
         attr = kind if len(names) <= 3 or kind.startswith('data-') else {'href': 'data-href', 'src': 'loading="lazy" src'}[kind]   # 첫 세 장만 바로 받고 나머지는 가까워지면 받는다
-        return f'{attr}="images/{names[rel]}"'
+        size = ' width="%d" height="%d"' % Image.open(src.parent / rel).size if kind == 'src' else ''   # 자리를 미리 잡아 화면이 밀리지 않게 한다
+        return f'{attr}="images/{names[rel]}"{size}'
     s = re.sub(r'(?<![\w-])(href|src|data-dark|data-full|data-line|data-area)="(images[^"]*\.(?:png|webp|jpg))"', swap, s)
     assert '.png' not in s, f'{n}화에 바꾸지 못한 그림이 있다'
     with ThreadPoolExecutor(8) as ex: list(ex.map(webp, [(src.parent / a, out / 'images' / b) for a, b in names.items()]))
