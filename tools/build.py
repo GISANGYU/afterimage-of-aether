@@ -33,6 +33,8 @@ def episode(n):
         size = ' width="%d" height="%d"' % Image.open(src.parent / rel).size if kind == 'src' else ''   # 자리를 미리 잡아 화면이 밀리지 않게 한다
         return f'{attr}="images/{names[rel]}"{size}'
     s = re.sub(r'(?<![\w-])(href|src|data-dark|data-full|data-line|data-area)="(images[^"]*\.(?:png|webp|jpg))"', swap, s)
+    one = lambda rel: 'images/' + names.setdefault(rel, f'{len(names)+1:02d}.webp')
+    s = re.sub(r'data-(pics|masks)="([^"]+)"', lambda m: f'data-{m[1]}="' + '|'.join(map(one, m[2].split('|'))) + '"', s)   # 가루가 흐르는 칸
     assert '.png' not in s, f'{n}화에 바꾸지 못한 그림이 있다'
     with ThreadPoolExecutor(8) as ex: list(ex.map(webp, [(src.parent / a, out / 'images' / b) for a, b in names.items()]))
     for js in re.findall(r'<script src="([^"]+)"', s):   # 움직이는 칸의 스크립트
