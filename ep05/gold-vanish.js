@@ -73,7 +73,7 @@
       return alive;
     };
     const cy = (y0 + y1) / 2, span = y1 - y0;
-    const goal = () => { const r = box.getBoundingClientRect(), v = innerHeight, m = r.top + r.height * cy; return cl((v * .66 - m) / (v * .42 + r.height * span * .25)); };
+    const goal = () => { const r = box.getBoundingClientRect(), v = innerHeight, m = r.top + r.height * cy; return cl((v * (d.at || .66) - m) / (v * .42 + r.height * span * .25)); };
     const step = now => {
       const z = goal() - t, move = Math.abs(z) > .0015; if (move) { t += z * .12; front(); }
       const alive = paint(now); if (move || alive) requestAnimationFrame(step); else running = false;
