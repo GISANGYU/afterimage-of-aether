@@ -22,6 +22,20 @@ void main(){
   vec3 a=flow(A,m.x*(1.-k));a=mix(a,texture2D(A,v-push).rgb,smoothstep(0.,.5,k));
   vec3 b=flow(B,m.y);b*=1.+(streak-.5)*.34*m.y;
   gl_FragColor=vec4(mix(a,b,kk),1);}`
+  // 계단: Y에 적힌 경계대로 나누어 한 칸이 다 풀린 뒤 다음 칸이 풀린다
+  const SS = FS.slice(0, FS.indexOf('void main')).replace('uniform float t,p,ratio;', 'uniform sampler2D C;uniform float Y[14];uniform float N,up;uniform float t,p,ratio;') + `void main(){
+  vec2 s=vec2(v.x*ratio,v.y);vec3 m=texture2D(M,v).rgb;
+  float y=v.y+(n(vec2(v.x*40.,3.))-.5)*.004,j=0.,lo=0.,hi=1.;
+  for(int i=0;i<13;i++){if(float(i)<N&&y>=Y[i]){j=float(i);lo=Y[i];hi=Y[i+1];}}
+  float o=up>.5?N-1.-j:j,in1=clamp((y-lo)/(hi-lo),0.,1.);if(up>.5)in1=1.-in1;
+  float q=clamp((p*(N+.7)-o)/1.7,0.,1.); // 이 칸이 얼마나 풀렸나. 앞 칸이 절반 넘게 풀리면 시작한다
+  float g=h(floor(v*vec2(700.*ratio,700.))),f=in1*.35+n(s*9.)*.3+n(s*34.)*.2;
+  float k1=smoothstep(f*.6,f*.6+.3,q*1.05),k2=smoothstep(f*.45+.42,f*.45+.8,q*1.22);
+  k1=clamp(k1+(g-.5)*2.4*k1*(1.-k1),0.,1.);
+  vec2 push=wind*k1*(.1+g*g*1.4)*m.z;
+  vec3 a=mix(texture2D(A,v).rgb,texture2D(A,v-push).rgb,smoothstep(0.,.4,k1));
+  vec3 b=max(flow(B,m.y),a*(.75-.45*q)); // 가루에 그 칸의 돌빛이 남는다
+  gl_FragColor=vec4(mix(mix(a,b,k1),texture2D(C,v).rgb,k2),1);}`
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches
   const wait = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src })
   const clamp = x => Math.max(0, Math.min(1, x))
@@ -31,33 +45,39 @@ void main(){
     const c = document.createElement('canvas'), gl = c.getContext('webgl', { antialias: false, preserveDrawingBuffer: false })
     if (!gl) return
     const sh = (k, s) => { const o = gl.createShader(k); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o }
-    const P = gl.createProgram(); gl.attachShader(P, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(P, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(P); gl.useProgram(P)
+    const P = gl.createProgram(); gl.attachShader(P, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(P, sh(gl.FRAGMENT_SHADER, D.steps ? SS : FS)); gl.linkProgram(P); gl.useProgram(P)
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.bindAttribLocation(P, 0, 'a'); gl.vertexAttribPointer(gl.getAttribLocation(P, 'a'), 2, gl.FLOAT, false, 0, 0)
     const tex = i => { const x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, i); for (const [a, b] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, a, b); return x }
-    const T = pics.map(tex), M = masks.map(tex), U = {}; for (const k of ['A', 'B', 'M', 't', 'p', 'ratio', 'wind', 'dir', 'span']) U[k] = gl.getUniformLocation(P, k)
+    const T = pics.map(tex), M = masks.map(tex), U = {}; for (const k of ['A', 'B', 'M', 't', 'p', 'ratio', 'wind', 'dir', 'span', 'C', 'N', 'up']) U[k] = gl.getUniformLocation(P, k)
     const ds = [0, D.dir[0], D.dir[1], D.dir[0] + D.dir[1]]
     gl.uniform1i(U.A, 0); gl.uniform1i(U.B, 1); gl.uniform1i(U.M, 2); gl.uniform2fv(U.wind, D.wind); gl.uniform2fv(U.dir, D.dir); gl.uniform2f(U.span, Math.min(...ds), Math.max(...ds)); gl.uniform1f(U.ratio, pics[0].width / pics[0].height)
+    if (D.steps) { gl.uniform1i(U.C, 3); gl.uniform1f(U.N, D.steps.length - 1); gl.uniform1f(U.up, D.up ? 1 : 0); gl.uniform1fv(gl.getUniformLocation(P, 'Y'), new Float32Array(14).map((_, i) => D.steps[Math.min(i, D.steps.length - 1)])) }
     el.append(c); const late = [...el.parentElement.querySelectorAll('.after-flow')]; late.forEach(x => x.style.transition = 'opacity .7s')
-    const me = el.flow = { el, c, D, p: 0, began: 0 }
+    const me = el.flow = { el, c, D, p: 0, goal: 0 }
     me.draw = (now, dt) => {
       const box = el.getBoundingClientRect(), H = innerHeight, last = T.length - 1
-      if (box.bottom < -50 || box.top > H + 50) { me.began = 0; me.p = 0; return }
-      const top = box.top + box.height * D.area[0], tall = box.height * (D.area[1] - D.area[0]) // 사라지는 곳만 보고 시작을 정한다
-      if (!me.began && scrollY > 30 && top + tall * .3 < H * .92) me.began = now // 그 위쪽 3분의 1이 보이면 시작한다
-      const seen = clamp((H * .85 - top - tall * .5) / (H * .47)) // 빨리 내리면 스크롤에 맞춰 앞당겨, 지나가기 전에 끝난다
-      const want = me.began ? Math.max(clamp((now - me.began) / D.ms), seen) * last : 0
-      me.p += Math.max(0, want - me.p) * (1 - Math.exp(-dt / 140))
+      const top = box.top + box.height * D.area[0], tall = box.height * (D.area[1] - D.area[0]) // 사라지는 곳만 보고 정한다
+      if (box.bottom < -50) { me.goal = 1; me.p = last; return } // 지나간 칸은 다 사라져 있다. 다시 올라오면 되돌아온다
+      if (box.top > H + 50) { me.goal = me.p = 0; return }
+      const seen = D.steps ? clamp((H * .88 - top - tall * .5) / (H * .6)) : clamp((H * .85 - top - tall * .5) / (H * .47))
+      if (D.steps) me.goal = seen // 계단은 스크롤만큼만 사라진다
+      else if (back) me.goal = Math.min(me.goal, seen) // 위로 올리면 그만큼 복구된다
+      else if (scrollY > 30 && top + tall * .3 < H * .92) me.goal = Math.max(clamp(me.goal + dt / D.ms), seen) // 위쪽 3분의 1이 보이면 시작한다
+      const step = (me.goal * last - me.p) * (1 - Math.exp(-dt / 160)), most = dt / (D.steps ? D.ms : D.ms * .45) * last
+      me.p += Math.max(-most, Math.min(most, step)) // 아무리 빨리 내려도 한꺼번에 없어지지 않는다
       late.forEach(x => x.style.opacity = me.p > last * .8 ? 1 : 0)
       const w = Math.min(pics[0].width, Math.round(c.clientWidth * Math.min(devicePixelRatio, 2))), hh = Math.round(w * pics[0].height / pics[0].width)
       if (c.width !== w) { c.width = w; c.height = hh; gl.viewport(0, 0, w, hh) }
-      const i = Math.min(last - 1, Math.floor(me.p)), q = [T[i], T[i + 1], M[i]]
+      const i = D.steps ? 0 : Math.min(last - 1, Math.floor(me.p)), q = D.steps ? [T[0], T[1], M[0], T[2]] : [T[i], T[i + 1], M[i]]
       q.forEach((x, k) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, x) })
-      gl.uniform1f(U.t, now / 1000 % 1000); gl.uniform1f(U.p, D.still ? 1 : me.p - i); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+      gl.uniform1f(U.t, now / 1000 % 1000); gl.uniform1f(U.p, D.still ? 1 : D.steps ? me.p / last : me.p - i); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     }
     list.push(me)
   }
   if (calm) return
   const load = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { load.unobserve(e.target); start(e.target).catch(x => console.error(x)) } }), { rootMargin: '1200px' })
   document.querySelectorAll('[data-flow]').forEach(e => load.observe(e))
+  let back = false, mark = scrollY
+  addEventListener('scroll', () => { if (Math.abs(scrollY - mark) > 6) { back = scrollY < mark; mark = scrollY } }, { passive: true })
   let before = 0; const tick = now => { const dt = Math.min(60, now - before); before = now; list.forEach(m => m.draw(now, dt)); requestAnimationFrame(tick) }; requestAnimationFrame(tick)
 })()
