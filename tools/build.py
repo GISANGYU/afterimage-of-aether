@@ -9,10 +9,10 @@ EPS = {
     1: ('01_저녁종/index_v2.html', '저녁종', 'C42', '45%'),
     2: ('02_이따가/index.html', '이따가', 'C24', '60%'),
     3: ('03_약속/index.html', '약속', 'C33', '35%'),
-    4: ('04_하얀사람/index.html', '하얀 사람', 'C19', '25%'),
+    4: ('04_하얀사람/index_v2.html', '하얀 사람', 'C19', '25%'),
     5: ('05_열한칸/index.html', '열한 칸', 'C21', '50%'),
 }
-REDRAW = {4, 5}   # 다시 그리는 중인 화
+REDRAW = {5}   # 다시 그리는 중인 화
 FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&family=Noto+Serif+KR:wght@500;600;700&display=swap">'
 
 def webp(job):
